@@ -1,0 +1,5 @@
+# AIgnition 3.0 — Pinned dependencies
+# Python 3.12
+pandas==3.0.2
+numpy==2.4.4
+pyarrow==24.0.0

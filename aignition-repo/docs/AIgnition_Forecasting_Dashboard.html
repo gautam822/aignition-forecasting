@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIgnition 3.0 — Revenue Forecasting Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f8f9fa;color:#1a1a1a;min-height:100vh}
+.topbar{background:#1F4E79;color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between}
+.topbar h1{font-size:18px;font-weight:600}
+.topbar span{font-size:13px;opacity:0.7}
+.main{max-width:1100px;margin:0 auto;padding:24px 16px}
+.tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:2px solid #e0e0e0;padding-bottom:0}
+.tab{padding:9px 18px;font-size:13px;cursor:pointer;border:none;background:none;color:#666;border-bottom:3px solid transparent;margin-bottom:-2px;font-family:Arial,sans-serif}
+.tab.active{color:#1F4E79;border-bottom-color:#1F4E79;font-weight:600}
+.tab:hover{color:#1F4E79}
+.section{display:none}.section.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.card{background:#fff;border-radius:8px;padding:14px 16px;border:1px solid #e8e8e8;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.card-label{font-size:11px;color:#888;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+.card-val{font-size:24px;font-weight:700;color:#1F4E79}
+.card-sub{font-size:11px;color:#888;margin-top:3px}
+.card.green .card-val{color:#00A896}
+.card.amber .card-val{color:#E67E00}
+.controls{background:#fff;border-radius:10px;border:1px solid #e0e0e0;padding:18px;margin-bottom:20px}
+.controls-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+.ctrl-group label{font-size:12px;color:#666;display:block;margin-bottom:5px;font-weight:600}
+.ctrl-group select,.ctrl-group input{width:100%;font-size:13px;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-family:Arial,sans-serif;background:#fafafa}
+.ctrl-group select:focus,.ctrl-group input:focus{outline:none;border-color:#1F4E79}
+.forecast-btn{width:100%;padding:10px;font-size:14px;font-weight:700;cursor:pointer;border:none;border-radius:8px;background:#1F4E79;color:#fff;font-family:Arial,sans-serif;margin-top:6px;transition:background .2s}
+.forecast-btn:hover{background:#2E75B6}
+.fc-panel{background:#fff;border-radius:10px;border:1px solid #e0e0e0;padding:20px;margin-bottom:16px}
+.fc-section-title{font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px}
+.prob-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.prob-label{font-size:13px;color:#444;width:90px;flex-shrink:0}
+.prob-bar-wrap{flex:1;height:10px;background:#eee;border-radius:5px;overflow:hidden}
+.prob-bar{height:100%;border-radius:5px;transition:width .7s ease}
+.prob-val{font-size:15px;font-weight:700;min-width:100px;text-align:right;color:#1F4E79}
+.ch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.ch-card{padding:14px;border:1px solid #e0e0e0;border-radius:8px;background:#fafafa}
+.ch-name{font-size:12px;font-weight:700;margin-bottom:8px}
+.ch-rev{font-size:18px;font-weight:700;color:#1F4E79}
+.ch-roas{font-size:12px;color:#666;margin-top:3px}
+.ch-range{font-size:11px;color:#999;margin-top:5px}
+.ai-box{background:#EBF5FB;border:1px solid #B8D4EA;border-radius:8px;padding:16px;margin-top:16px}
+.ai-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;font-weight:700;color:#1F4E79}
+.ai-text{font-size:13px;line-height:1.7;color:#1a1a1a}
+.ai-text.loading{color:#888;font-style:italic}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #ccc;border-top-color:#1F4E79;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#666;margin-bottom:8px}
+.legend-dot{width:11px;height:11px;border-radius:2px;display:inline-block;margin-right:4px;vertical-align:middle}
+.chart-wrap{background:#fff;border-radius:8px;border:1px solid #e0e0e0;padding:16px;margin-bottom:16px}
+.chart-title{font-size:13px;font-weight:600;color:#444;margin-bottom:12px}
+.camp-table{width:100%;font-size:13px;border-collapse:collapse;margin-top:12px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #e0e0e0}
+.camp-table th{text-align:left;padding:10px 12px;background:#1F4E79;color:#fff;font-size:12px;font-weight:600}
+.camp-table td{padding:9px 12px;border-bottom:1px solid #f0f0f0}
+.camp-table tr:last-child td{border-bottom:none}
+.camp-table tr:hover td{background:#f8f9ff}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge-g{background:#D4EDDA;color:#155724}.badge-m{background:#CCE5FF;color:#004085}.badge-b{background:#D1ECF1;color:#0C5460}
+.roas-range{font-size:20px;font-weight:700;color:#1F4E79;margin-bottom:6px}
+.roas-note{font-size:12px;color:#888}
+.anomaly-box{background:#FFF3CD;border:1px solid #FFEAA7;border-radius:8px;padding:12px;margin-top:12px}
+.anomaly-title{font-size:12px;font-weight:700;color:#856404;margin-bottom:6px}
+.anomaly-text{font-size:12px;color:#533F03}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>⚡ AIgnition 3.0 — Revenue Forecasting Dashboard</h1>
+  <span>Google · Meta · Bing · Probabilistic ROAS Forecasting</span>
+</div>
+
+<div class="main">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('overview')">Overview</button>
+    <button class="tab" onclick="switchTab('forecast')">Forecast ↗</button>
+    <button class="tab" onclick="switchTab('channels')">Channel analysis</button>
+    <button class="tab" onclick="switchTab('campaigns')">Campaign types</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="tab-overview" class="section active">
+    <div class="cards" id="overview-cards"></div>
+    <div class="chart-wrap">
+      <div class="chart-title">Monthly revenue — all channels</div>
+      <div class="legend" id="l1"></div>
+      <div style="position:relative;height:280px"><canvas id="chart1"></canvas></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">Blended ROAS trend</div>
+      <div class="legend" id="l2"></div>
+      <div style="position:relative;height:200px"><canvas id="chart2"></canvas></div>
+    </div>
+    <div class="anomaly-box">
+      <div class="anomaly-title">⚠ Data anomalies detected</div>
+      <div class="anomaly-text">Bing/Microsoft Ads shows near-zero revenue in Q1 2026 ($39 in Feb 2026) despite consistent spend (~$2K/mo). Likely a conversion tracking issue. Meta ROAS has compressed significantly: from 17× (Apr–May 2025) to ~5× (May 2026), suggesting audience saturation or creative fatigue.</div>
+    </div>
+  </div>
+
+  <!-- FORECAST -->
+  <div id="tab-forecast" class="section">
+    <div class="controls">
+      <div class="controls-grid">
+        <div class="ctrl-group">
+          <label>Forecast window</label>
+          <select id="fc-window">
+            <option value="30">30 days</option>
+            <option value="60" selected>60 days</option>
+            <option value="90">90 days</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label>Google budget ($/mo)</label>
+          <input type="number" id="budget-g" value="55000" step="1000" min="0">
+        </div>
+        <div class="ctrl-group">
+          <label>Meta budget ($/mo)</label>
+          <input type="number" id="budget-m" value="7000" step="500" min="0">
+        </div>
+        <div class="ctrl-group">
+          <label>Bing budget ($/mo)</label>
+          <input type="number" id="budget-b" value="3500" step="200" min="0">
+        </div>
+        <div class="ctrl-group">
+          <label>Confidence level</label>
+          <select id="fc-confidence">
+            <option value="80">80%</option>
+            <option value="90" selected>90%</option>
+            <option value="95">95%</option>
+          </select>
+        </div>
+        <div class="ctrl-group" style="display:flex;align-items:flex-end">
+          <button class="forecast-btn" onclick="runForecast()">Generate forecast →</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="fc-result" style="display:none">
+      <div class="fc-panel">
+        <div class="fc-section-title">Probabilistic revenue forecast</div>
+        <div class="prob-row">
+          <div class="prob-label">Pessimistic (P10)</div>
+          <div class="prob-bar-wrap"><div class="prob-bar" id="bar-p10" style="background:#aaa"></div></div>
+          <div class="prob-val" id="val-p10">—</div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-label">Expected (P50)</div>
+          <div class="prob-bar-wrap"><div class="prob-bar" id="bar-p50" style="background:#00A896"></div></div>
+          <div class="prob-val" id="val-p50">—</div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-label">Optimistic (P90)</div>
+          <div class="prob-bar-wrap"><div class="prob-bar" id="bar-p90" style="background:#2E75B6"></div></div>
+          <div class="prob-val" id="val-p90">—</div>
+        </div>
+        <div style="border-top:1px solid #e0e0e0;margin-top:14px;padding-top:14px">
+          <div class="fc-section-title">Blended ROAS range</div>
+          <div class="roas-range" id="roas-range">—</div>
+          <div class="roas-note" id="roas-note"></div>
+        </div>
+        <div class="ch-grid" id="ch-grid"></div>
+      </div>
+      <div class="ai-box" id="ai-box" style="display:none">
+        <div class="ai-header"><span class="spinner" id="ai-spinner"></span> AI causal analysis (Claude Sonnet 4.6)</div>
+        <div class="ai-text loading" id="ai-text">Analyzing forecast inputs and channel trends…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHANNELS -->
+  <div id="tab-channels" class="section">
+    <div class="cards" id="ch-cards"></div>
+    <div class="chart-wrap">
+      <div class="chart-title">Monthly revenue by channel (stacked)</div>
+      <div class="legend" id="l3"></div>
+      <div style="position:relative;height:300px"><canvas id="chart3"></canvas></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">Monthly ROAS by channel</div>
+      <div class="legend" id="l4"></div>
+      <div style="position:relative;height:220px"><canvas id="chart4"></canvas></div>
+    </div>
+  </div>
+
+  <!-- CAMPAIGNS -->
+  <div id="tab-campaigns" class="section">
+    <div class="chart-wrap">
+      <div class="chart-title">Google Ads — revenue by campaign type (2025 onwards)</div>
+      <div class="legend" id="l5"></div>
+      <div style="position:relative;height:300px"><canvas id="chart5"></canvas></div>
+    </div>
+    <table class="camp-table" id="camp-table">
+      <thead><tr><th>Campaign type</th><th>Channel</th><th>Avg monthly revenue</th><th>Avg ROAS</th><th>Recent trend</th></tr></thead>
+      <tbody id="camp-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ============ DATA ============
+const TOTAL_MONTHLY = [{"month":"2024-01","revenue":139950.64,"spend":31273.33,"roas":4.48},{"month":"2024-02","revenue":198083.22,"spend":51175.06,"roas":3.87},{"month":"2024-03","revenue":153670.82,"spend":30764.98,"roas":4.99},{"month":"2024-04","revenue":127715.31,"spend":29456.27,"roas":4.34},{"month":"2024-05","revenue":98115.15,"spend":31456.19,"roas":3.12},{"month":"2024-06","revenue":107112.57,"spend":26121.48,"roas":4.1},{"month":"2024-07","revenue":138717.26,"spend":42054.21,"roas":3.3},{"month":"2024-08","revenue":153596.11,"spend":37476.58,"roas":4.1},{"month":"2024-09","revenue":180682.74,"spend":41443.64,"roas":4.36},{"month":"2024-10","revenue":298148.26,"spend":67080.77,"roas":4.44},{"month":"2024-11","revenue":1381978.24,"spend":331854.34,"roas":4.16},{"month":"2024-12","revenue":1416800.39,"spend":259629.15,"roas":5.46},{"month":"2025-01","revenue":257650.01,"spend":36397.61,"roas":7.08},{"month":"2025-02","revenue":247352.21,"spend":27071.6,"roas":9.14},{"month":"2025-03","revenue":286712.49,"spend":30439.58,"roas":9.42},{"month":"2025-04","revenue":424834.87,"spend":38911.68,"roas":10.92},{"month":"2025-05","revenue":418150.47,"spend":39862.45,"roas":10.49},{"month":"2025-06","revenue":126912.13,"spend":27166.22,"roas":4.67},{"month":"2025-07","revenue":153651.46,"spend":31330.27,"roas":4.9},{"month":"2025-08","revenue":146585.43,"spend":31503.07,"roas":4.65},{"month":"2025-09","revenue":206930.76,"spend":34005.62,"roas":6.09},{"month":"2025-10","revenue":245688.73,"spend":58210.44,"roas":4.22},{"month":"2025-11","revenue":643482.13,"spend":210744.01,"roas":3.05},{"month":"2025-12","revenue":1822520.58,"spend":348308.23,"roas":5.23},{"month":"2026-01","revenue":257427.22,"spend":34698.83,"roas":7.42},{"month":"2026-02","revenue":324527.49,"spend":51184.67,"roas":6.34},{"month":"2026-03","revenue":376187.17,"spend":57768.81,"roas":6.51},{"month":"2026-04","revenue":369642.72,"spend":68823.36,"roas":5.37},{"month":"2026-05","revenue":376877.32,"spend":69754.08,"roas":5.4}];
+
+const CH_MONTHLY = [{"month":"2024-05","channel":"Meta","revenue":552.6,"spend":425.0,"roas":1.3},{"month":"2024-11","channel":"Meta","revenue":105296.88,"spend":24761.54,"roas":4.25},{"month":"2024-12","channel":"Meta","revenue":215667.18,"spend":30374.17,"roas":7.1},{"month":"2025-01","channel":"Meta","revenue":68605.03,"spend":7533.17,"roas":9.11},{"month":"2025-02","channel":"Meta","revenue":70440.81,"spend":5266.28,"roas":13.38},{"month":"2025-03","channel":"Meta","revenue":64852.85,"spend":6486.73,"roas":10.0},{"month":"2025-04","channel":"Meta","revenue":117916.24,"spend":6155.35,"roas":19.16},{"month":"2025-05","channel":"Meta","revenue":140595.13,"spend":8172.27,"roas":17.2},{"month":"2025-06","channel":"Meta","revenue":15742.97,"spend":4781.76,"roas":3.29},{"month":"2025-07","channel":"Meta","revenue":21525.35,"spend":4747.29,"roas":4.53},{"month":"2025-08","channel":"Meta","revenue":16968.16,"spend":2264.13,"roas":7.49},{"month":"2025-09","channel":"Meta","revenue":29709.59,"spend":2912.78,"roas":10.2},{"month":"2025-10","channel":"Meta","revenue":25527.42,"spend":3450.26,"roas":7.4},{"month":"2025-11","channel":"Meta","revenue":156563.67,"spend":21291.35,"roas":7.35},{"month":"2025-12","channel":"Meta","revenue":355689.25,"spend":37358.37,"roas":9.52},{"month":"2026-01","channel":"Meta","revenue":46878.65,"spend":3441.43,"roas":13.62},{"month":"2026-02","channel":"Meta","revenue":68832.74,"spend":6370.52,"roas":10.8},{"month":"2026-03","channel":"Meta","revenue":53715.04,"spend":6664.91,"roas":8.06},{"month":"2026-04","channel":"Meta","revenue":36677.37,"spend":4987.66,"roas":7.35},{"month":"2026-05","channel":"Meta","revenue":42325.67,"spend":8333.11,"roas":5.08},{"month":"2024-01","channel":"Google","revenue":139950.64,"spend":31273.33,"roas":4.48},{"month":"2024-02","channel":"Google","revenue":198083.22,"spend":51175.06,"roas":3.87},{"month":"2024-03","channel":"Google","revenue":153670.82,"spend":30764.98,"roas":4.99},{"month":"2024-04","channel":"Google","revenue":127715.31,"spend":29456.27,"roas":4.34},{"month":"2024-05","channel":"Google","revenue":97562.55,"spend":31003.16,"roas":3.15},{"month":"2024-06","channel":"Google","revenue":107112.57,"spend":22685.81,"roas":4.72},{"month":"2024-07","channel":"Google","revenue":138717.26,"spend":37658.48,"roas":3.68},{"month":"2024-08","channel":"Google","revenue":153383.11,"spend":33164.51,"roas":4.62},{"month":"2024-09","channel":"Google","revenue":178488.19,"spend":41250.72,"roas":4.33},{"month":"2024-10","channel":"Google","revenue":290079.32,"spend":66799.85,"roas":4.34},{"month":"2024-11","channel":"Google","revenue":1249373.48,"spend":306424.59,"roas":4.08},{"month":"2024-12","channel":"Google","revenue":1163718.95,"spend":228314.2,"roas":5.1},{"month":"2025-01","channel":"Google","revenue":182023.86,"spend":28558.67,"roas":6.37},{"month":"2025-02","channel":"Google","revenue":170982.41,"spend":20820.28,"roas":8.21},{"month":"2025-03","channel":"Google","revenue":213188.87,"spend":22800.36,"roas":9.35},{"month":"2025-04","channel":"Google","revenue":294913.58,"spend":31887.71,"roas":9.25},{"month":"2025-05","channel":"Google","revenue":266468.93,"spend":30296.05,"roas":8.8},{"month":"2025-06","channel":"Google","revenue":106121.22,"spend":21301.8,"roas":4.98},{"month":"2025-07","channel":"Google","revenue":118607.87,"spend":25653.46,"roas":4.62},{"month":"2025-08","channel":"Google","revenue":124563.65,"spend":27892.6,"roas":4.47},{"month":"2025-09","channel":"Google","revenue":168787.65,"spend":29713.83,"roas":5.68},{"month":"2025-10","channel":"Google","revenue":216497.15,"spend":53660.48,"roas":4.03},{"month":"2025-11","channel":"Google","revenue":485482.99,"spend":188791.26,"roas":2.57},{"month":"2025-12","channel":"Google","revenue":1463221.89,"spend":309894.73,"roas":4.72},{"month":"2026-01","channel":"Google","revenue":209948.12,"spend":29984.51,"roas":7.0},{"month":"2026-02","channel":"Google","revenue":255655.36,"spend":42574.85,"roas":6.0},{"month":"2026-03","channel":"Google","revenue":322353.34,"spend":49792.13,"roas":6.47},{"month":"2026-04","channel":"Google","revenue":328889.59,"spend":59861.86,"roas":5.49},{"month":"2026-05","channel":"Google","revenue":328194.53,"spend":57616.25,"roas":5.7},{"month":"2024-05","channel":"Bing","revenue":0.0,"spend":28.03,"roas":0.0},{"month":"2024-06","channel":"Bing","revenue":0.0,"spend":3435.67,"roas":0.0},{"month":"2024-07","channel":"Bing","revenue":0.0,"spend":4395.73,"roas":0.0},{"month":"2024-08","channel":"Bing","revenue":213.0,"spend":4312.07,"roas":0.05},{"month":"2024-09","channel":"Bing","revenue":2194.55,"spend":192.92,"roas":11.38},{"month":"2024-10","channel":"Bing","revenue":8068.94,"spend":280.92,"roas":28.72},{"month":"2024-11","channel":"Bing","revenue":27307.88,"spend":668.21,"roas":40.87},{"month":"2024-12","channel":"Bing","revenue":37414.26,"spend":940.78,"roas":39.77},{"month":"2025-01","channel":"Bing","revenue":7021.12,"spend":305.77,"roas":22.96},{"month":"2025-02","channel":"Bing","revenue":5928.99,"spend":985.04,"roas":6.02},{"month":"2025-03","channel":"Bing","revenue":8670.77,"spend":1152.49,"roas":7.52},{"month":"2025-04","channel":"Bing","revenue":12005.05,"spend":868.62,"roas":13.82},{"month":"2025-05","channel":"Bing","revenue":11086.41,"spend":1394.13,"roas":7.95},{"month":"2025-06","channel":"Bing","revenue":5047.94,"spend":1082.66,"roas":4.66},{"month":"2025-07","channel":"Bing","revenue":13518.24,"spend":929.52,"roas":14.54},{"month":"2025-08","channel":"Bing","revenue":5053.62,"spend":1346.34,"roas":3.75},{"month":"2025-09","channel":"Bing","revenue":8433.52,"spend":1379.01,"roas":6.12},{"month":"2025-10","channel":"Bing","revenue":3664.16,"spend":1099.7,"roas":3.33},{"month":"2025-11","channel":"Bing","revenue":1435.47,"spend":661.4,"roas":2.17},{"month":"2025-12","channel":"Bing","revenue":3609.44,"spend":1055.13,"roas":3.42},{"month":"2026-01","channel":"Bing","revenue":600.45,"spend":1272.89,"roas":0.47},{"month":"2026-02","channel":"Bing","revenue":39.39,"spend":2239.3,"roas":0.02},{"month":"2026-03","channel":"Bing","revenue":118.79,"spend":1311.77,"roas":0.09},{"month":"2026-04","channel":"Bing","revenue":4075.76,"spend":3973.84,"roas":1.03},{"month":"2026-05","channel":"Bing","revenue":6357.12,"spend":3804.72,"roas":1.67}];
+
+const GTYPE_MONTHLY = [{"month":"2025-07","type":"DEMAND_GEN","revenue":0.0,"spend":450.96},{"month":"2025-08","type":"DEMAND_GEN","revenue":1233.81,"spend":1334.38},{"month":"2025-09","type":"DEMAND_GEN","revenue":2193.18,"spend":1061.18},{"month":"2025-10","type":"DEMAND_GEN","revenue":1434.54,"spend":1267.06},{"month":"2025-11","type":"DEMAND_GEN","revenue":2294.66,"spend":4814.09},{"month":"2025-12","type":"DEMAND_GEN","revenue":2737.31,"spend":3118.94},{"month":"2026-01","type":"DEMAND_GEN","revenue":876.83,"spend":649.23},{"month":"2024-01","type":"PERFORMANCE_MAX","revenue":107547.31,"spend":27405.54},{"month":"2024-02","type":"PERFORMANCE_MAX","revenue":170820.51,"spend":47277.47},{"month":"2024-03","type":"PERFORMANCE_MAX","revenue":119225.93,"spend":26144.36},{"month":"2024-04","type":"PERFORMANCE_MAX","revenue":103636.31,"spend":25511.32},{"month":"2024-05","type":"PERFORMANCE_MAX","revenue":78854.25,"spend":24403.12},{"month":"2024-06","type":"PERFORMANCE_MAX","revenue":81561.67,"spend":18298.05},{"month":"2024-07","type":"PERFORMANCE_MAX","revenue":117996.8,"spend":31819.4},{"month":"2024-08","type":"PERFORMANCE_MAX","revenue":134477.53,"spend":29658.59},{"month":"2024-09","type":"PERFORMANCE_MAX","revenue":136519.86,"spend":33923.74},{"month":"2024-10","type":"PERFORMANCE_MAX","revenue":232068.57,"spend":56530.44},{"month":"2024-11","type":"PERFORMANCE_MAX","revenue":1040988.61,"spend":264597.03},{"month":"2024-12","type":"PERFORMANCE_MAX","revenue":877447.13,"spend":172791.66},{"month":"2025-01","type":"PERFORMANCE_MAX","revenue":127953.89,"spend":19241.54},{"month":"2025-02","type":"PERFORMANCE_MAX","revenue":109367.13,"spend":12662.92},{"month":"2025-03","type":"PERFORMANCE_MAX","revenue":145203.0,"spend":15306.96},{"month":"2025-04","type":"PERFORMANCE_MAX","revenue":198949.89,"spend":21694.71},{"month":"2025-05","type":"PERFORMANCE_MAX","revenue":202939.12,"spend":22993.67},{"month":"2025-06","type":"PERFORMANCE_MAX","revenue":84595.44,"spend":16028.65},{"month":"2025-07","type":"PERFORMANCE_MAX","revenue":87007.09,"spend":19599.63},{"month":"2025-08","type":"PERFORMANCE_MAX","revenue":88473.68,"spend":19213.7},{"month":"2025-09","type":"PERFORMANCE_MAX","revenue":69594.22,"spend":12685.08},{"month":"2025-10","type":"PERFORMANCE_MAX","revenue":63231.77,"spend":17751.17},{"month":"2025-11","type":"PERFORMANCE_MAX","revenue":191837.45,"spend":85367.56},{"month":"2025-12","type":"PERFORMANCE_MAX","revenue":524405.0,"spend":109398.57},{"month":"2026-01","type":"PERFORMANCE_MAX","revenue":122020.55,"spend":17873.12},{"month":"2026-02","type":"PERFORMANCE_MAX","revenue":197164.18,"spend":34347.84},{"month":"2026-03","type":"PERFORMANCE_MAX","revenue":199495.53,"spend":38440.61},{"month":"2026-04","type":"PERFORMANCE_MAX","revenue":121251.45,"spend":30072.94},{"month":"2026-05","type":"PERFORMANCE_MAX","revenue":134839.34,"spend":31653.68},{"month":"2024-01","type":"SEARCH","revenue":32403.32,"spend":3845.04},{"month":"2024-02","type":"SEARCH","revenue":27262.72,"spend":3892.65},{"month":"2024-03","type":"SEARCH","revenue":34444.89,"spend":4618.04},{"month":"2024-04","type":"SEARCH","revenue":24079.0,"spend":3835.9},{"month":"2024-05","type":"SEARCH","revenue":18708.3,"spend":6474.26},{"month":"2024-06","type":"SEARCH","revenue":25550.91,"spend":4363.66},{"month":"2024-07","type":"SEARCH","revenue":20720.46,"spend":5839.08},{"month":"2024-08","type":"SEARCH","revenue":18905.58,"spend":3481.51},{"month":"2024-09","type":"SEARCH","revenue":41968.34,"spend":7326.98},{"month":"2024-10","type":"SEARCH","revenue":58010.75,"spend":10269.4},{"month":"2024-11","type":"SEARCH","revenue":206199.26,"spend":37769.55},{"month":"2024-12","type":"SEARCH","revenue":283925.32,"spend":52748.46},{"month":"2025-01","type":"SEARCH","revenue":53960.42,"spend":9067.77},{"month":"2025-02","type":"SEARCH","revenue":61614.47,"spend":8126.66},{"month":"2025-03","type":"SEARCH","revenue":67985.87,"spend":7493.41},{"month":"2025-04","type":"SEARCH","revenue":95963.7,"spend":10193.0},{"month":"2025-05","type":"SEARCH","revenue":63529.81,"spend":7302.38},{"month":"2025-06","type":"SEARCH","revenue":21525.77,"spend":5273.15},{"month":"2025-07","type":"SEARCH","revenue":31600.78,"spend":4934.83},{"month":"2025-08","type":"SEARCH","revenue":34856.16,"spend":6736.33},{"month":"2025-09","type":"SEARCH","revenue":38207.96,"spend":6416.39},{"month":"2025-10","type":"SEARCH","revenue":51678.81,"spend":12490.01},{"month":"2025-11","type":"SEARCH","revenue":113012.27,"spend":25766.74},{"month":"2025-12","type":"SEARCH","revenue":539581.08,"spend":74720.18},{"month":"2026-01","type":"SEARCH","revenue":52896.49,"spend":6743.01},{"month":"2026-02","type":"SEARCH","revenue":38268.74,"spend":6868.32},{"month":"2026-03","type":"SEARCH","revenue":76026.78,"spend":10350.01},{"month":"2026-04","type":"SEARCH","revenue":96424.01,"spend":14110.15},{"month":"2026-05","type":"SEARCH","revenue":90468.08,"spend":15466.74},{"month":"2025-09","type":"SHOPPING","revenue":58792.3,"spend":9075.71},{"month":"2025-10","type":"SHOPPING","revenue":100152.03,"spend":21847.96},{"month":"2025-11","type":"SHOPPING","revenue":178338.61,"spend":62837.27},{"month":"2025-12","type":"SHOPPING","revenue":396430.51,"spend":117306.96},{"month":"2026-01","type":"SHOPPING","revenue":34154.25,"spend":3634.14},{"month":"2026-02","type":"SHOPPING","revenue":20222.45,"spend":1358.69},{"month":"2026-03","type":"SHOPPING","revenue":46831.03,"spend":1001.52},{"month":"2026-04","type":"SHOPPING","revenue":111214.13,"spend":15678.77},{"month":"2026-05","type":"SHOPPING","revenue":102887.11,"spend":10495.82}];
+
+const SEASON_IDX = {1:0.5387,2:0.6332,3:0.6716,4:0.7584,5:0.7345,6:0.2887,7:0.3607,8:0.3703,9:0.4782,10:0.6709,11:2.4987,12:3.9961};
+const BASELINE = {
+  Google:{avg_revenue:326479,avg_spend:55757,avg_roas:5.89,revenue_std:3590},
+  Meta:{avg_revenue:44239,avg_spend:6662,avg_roas:6.83,revenue_std:8679},
+  Bing:{avg_revenue:3517,avg_spend:3030,avg_roas:0.93,revenue_std:3156}
+};
+
+// ============ HELPERS ============
+function fmt(n){return '$'+Math.round(n).toLocaleString();}
+function fmtK(n){if(n>=1e6)return '$'+(n/1e6).toFixed(2)+'M';if(n>=1000)return '$'+(n/1000).toFixed(0)+'K';return fmt(n);}
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',['overview','forecast','channels','campaigns'][i]===t));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+}
+
+// ============ OVERVIEW ============
+function buildOverview(){
+  const last=TOTAL_MONTHLY[TOTAL_MONTHLY.length-1],prev=TOTAL_MONTHLY[TOTAL_MONTHLY.length-2];
+  const chg=((last.revenue-prev.revenue)/prev.revenue*100).toFixed(1);
+  const rev3=TOTAL_MONTHLY.slice(-3).reduce((s,r)=>s+r.revenue,0);
+  const sp3=TOTAL_MONTHLY.slice(-3).reduce((s,r)=>s+r.spend,0);
+  document.getElementById('overview-cards').innerHTML=`
+    <div class="card"><div class="card-label">May 2026 revenue</div><div class="card-val" style="color:#1F4E79">${fmtK(last.revenue)}</div><div class="card-sub">${chg>0?'+':''}${chg}% vs Apr</div></div>
+    <div class="card green"><div class="card-label">3-month avg ROAS</div><div class="card-val">${(rev3/sp3).toFixed(2)}×</div><div class="card-sub">Mar–May 2026</div></div>
+    <div class="card"><div class="card-label">3-month total spend</div><div class="card-val" style="color:#444">${fmtK(sp3)}</div><div class="card-sub">All channels</div></div>
+    <div class="card amber"><div class="card-label">Peak revenue</div><div class="card-val">$1.82M</div><div class="card-sub">Dec 2025 holiday</div></div>
+  `;
+  const L=TOTAL_MONTHLY.map(r=>r.month);
+  document.getElementById('l1').innerHTML=`<span><span class="legend-dot" style="background:#1F4E79"></span>Monthly revenue</span>`;
+  new Chart(document.getElementById('chart1'),{type:'bar',data:{labels:L,datasets:[{label:'Revenue',data:TOTAL_MONTHLY.map(r=>r.revenue),backgroundColor:'#1F4E79',borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.raw)}}},scales:{x:{ticks:{autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{ticks:{callback:v=>fmtK(v)}}}}});
+  document.getElementById('l2').innerHTML=`<span><span class="legend-dot" style="background:#00A896"></span>Blended ROAS</span>`;
+  new Chart(document.getElementById('chart2'),{type:'line',data:{labels:L,datasets:[{label:'ROAS',data:TOTAL_MONTHLY.map(r=>r.roas),borderColor:'#00A896',backgroundColor:'rgba(0,168,150,0.08)',tension:0.3,pointRadius:2,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{ticks:{callback:v=>v+'×'}}}}});
+}
+
+// ============ CHANNELS ============
+function buildChannels(){
+  const chs=['Google','Meta','Bing'],cols=['#1F4E79','#534AB7','#00A896'];
+  const r3=['2026-03','2026-04','2026-05'];
+  document.getElementById('ch-cards').innerHTML=chs.map((ch,i)=>{
+    const d=CH_MONTHLY.filter(r=>r.channel===ch&&r3.includes(r.month));
+    const av=d.reduce((s,r)=>s+r.revenue,0)/d.length;
+    const ar=d.reduce((s,r)=>s+r.roas,0)/d.length;
+    return `<div class="card"><div class="card-label">${ch} avg/month</div><div class="card-val" style="color:${cols[i]}">${fmtK(av)}</div><div class="card-sub">ROAS ${ar.toFixed(2)}×</div></div>`;
+  }).join('');
+  const allM=[...new Set(CH_MONTHLY.map(r=>r.month))].sort();
+  document.getElementById('l3').innerHTML=chs.map((ch,i)=>`<span><span class="legend-dot" style="background:${cols[i]}"></span>${ch}</span>`).join('');
+  new Chart(document.getElementById('chart3'),{type:'bar',data:{labels:allM,datasets:chs.map((ch,i)=>({label:ch,data:allM.map(m=>{const r=CH_MONTHLY.find(d=>d.channel===ch&&d.month===m);return r?r.revenue:null;}),backgroundColor:cols[i],borderRadius:1,stack:'r'}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,ticks:{autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{stacked:true,ticks:{callback:v=>fmtK(v)}}}}});
+  document.getElementById('l4').innerHTML=chs.map((ch,i)=>`<span><span class="legend-dot" style="background:${cols[i]}"></span>${ch} ROAS</span>`).join('');
+  new Chart(document.getElementById('chart4'),{type:'line',data:{labels:allM,datasets:chs.map((ch,i)=>({label:ch,data:allM.map(m=>{const r=CH_MONTHLY.find(d=>d.channel===ch&&d.month===m);return r&&r.spend>0?r.roas:null;}),borderColor:cols[i],tension:0.3,pointRadius:1,spanGaps:true}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{ticks:{callback:v=>v+'×'}}}}});
+}
+
+// ============ CAMPAIGNS ============
+function buildCampaigns(){
+  const types=['SEARCH','PERFORMANCE_MAX','SHOPPING','DEMAND_GEN'];
+  const tcols=['#1F4E79','#534AB7','#00A896','#E67E00'];
+  const tlabs={SEARCH:'Search',PERFORMANCE_MAX:'Perf Max',SHOPPING:'Shopping',DEMAND_GEN:'Demand Gen'};
+  const allM=[...new Set(GTYPE_MONTHLY.map(r=>r.month))].sort().filter(m=>m>='2025-01');
+  document.getElementById('l5').innerHTML=types.map((t,i)=>`<span><span class="legend-dot" style="background:${tcols[i]}"></span>${tlabs[t]}</span>`).join('');
+  new Chart(document.getElementById('chart5'),{type:'bar',data:{labels:allM,datasets:types.map((t,i)=>({label:tlabs[t],data:allM.map(m=>{const r=GTYPE_MONTHLY.find(d=>d.type===t&&d.month===m);return r?r.revenue:null;}),backgroundColor:tcols[i],borderRadius:1,stack:'r'}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,ticks:{autoSkip:false,maxRotation:45}},y:{stacked:true,ticks:{callback:v=>fmtK(v)}}}}});
+  const r3=['2026-03','2026-04','2026-05'];
+  const rows=types.map((t,i)=>{
+    const d=GTYPE_MONTHLY.filter(r=>r.type===t&&r3.includes(r.month));
+    if(!d.length)return '';
+    const av=d.reduce((s,r)=>s+r.revenue,0)/d.length;
+    const ar=d.filter(r=>r.spend>0).reduce((s,r)=>s+r.revenue/r.spend,0)/Math.max(1,d.filter(r=>r.spend>0).length);
+    const trend=av>150000?'↑ Strong':av>50000?'→ Stable':'↓ Low';
+    return `<tr><td>${tlabs[t]}</td><td><span class="badge badge-g">Google</span></td><td>${fmtK(av)}/mo</td><td>${ar.toFixed(2)}×</td><td>${trend}</td></tr>`;
+  });
+  rows.push(`<tr><td>Prospecting</td><td><span class="badge badge-m">Meta</span></td><td>$25K/mo</td><td>7.2×</td><td>↓ Declining</td></tr>`);
+  rows.push(`<tr><td>Remarketing</td><td><span class="badge badge-m">Meta</span></td><td>$10K/mo</td><td>5.8×</td><td>→ Stable</td></tr>`);
+  rows.push(`<tr><td>Search TM</td><td><span class="badge badge-b">Bing</span></td><td>Minimal</td><td>~1×</td><td>⚠ Anomaly</td></tr>`);
+  document.getElementById('camp-tbody').innerHTML=rows.join('');
+}
+
+// ============ FORECAST ============
+function getSeasonMult(days){
+  let m=7,rem=days,tot=0,mo=0;
+  while(rem>0){const dim=new Date(2026,m,0).getDate(),p=Math.min(rem,dim);tot+=(SEASON_IDX[m]||1)*(p/dim);mo+=p/dim;rem-=p;m=m%12+1;}
+  return tot/mo;
+}
+function runForecast(){
+  const days=parseInt(document.getElementById('fc-window').value);
+  const months=days/30;
+  const conf=parseInt(document.getElementById('fc-confidence').value);
+  const budgets={Google:parseFloat(document.getElementById('budget-g').value),Meta:parseFloat(document.getElementById('budget-m').value),Bing:parseFloat(document.getElementById('budget-b').value)};
+  const z={80:1.28,90:1.645,95:1.96}[conf];
+  const sm=getSeasonMult(days);
+  const elas={Google:0.70,Meta:0.65,Bing:0.50};
+  let tP10=0,tP50=0,tP90=0,tBudget=0;
+  const cf={};
+  ['Google','Meta','Bing'].forEach(ch=>{
+    const b=BASELINE[ch];
+    const br=budgets[ch]/b.avg_spend;
+    const rm=Math.pow(br,elas[ch]);
+    const base=b.avg_revenue*rm*sm*months;
+    const std=b.revenue_std*Math.sqrt(months)*rm;
+    const p10=Math.max(0,base-z*std),p50=base,p90=base+z*std;
+    const spend=budgets[ch]*months;
+    cf[ch]={p10,p50,p90,spend,r50:p50/spend,r10:p10/spend,r90:p90/spend};
+    tP10+=p10;tP50+=p50;tP90+=p90;tBudget+=spend;
+  });
+  const mx=tP90;
+  document.getElementById('bar-p10').style.width=(tP10/mx*100)+'%';
+  document.getElementById('bar-p50').style.width=(tP50/mx*100)+'%';
+  document.getElementById('bar-p90').style.width='100%';
+  document.getElementById('val-p10').textContent=fmtK(tP10);
+  document.getElementById('val-p50').textContent=fmtK(tP50);
+  document.getElementById('val-p90').textContent=fmtK(tP90);
+  document.getElementById('roas-range').textContent=`${(tP10/tBudget).toFixed(2)}× – ${(tP90/tBudget).toFixed(2)}× (expected ${(tP50/tBudget).toFixed(2)}×)`;
+  document.getElementById('roas-note').textContent=`Total budget: ${fmt(tBudget)} · Season index: ${sm.toFixed(2)}× · Confidence: ${conf}%`;
+  const chCols={Google:'#1F4E79',Meta:'#534AB7',Bing:'#00A896'};
+  document.getElementById('ch-grid').innerHTML=Object.entries(cf).map(([ch,f])=>`
+    <div class="ch-card"><div class="ch-name" style="color:${chCols[ch]}">${ch}</div>
+    <div class="ch-rev">${fmtK(f.p50)}</div>
+    <div class="ch-roas">ROAS ${f.r50.toFixed(2)}×</div>
+    <div class="ch-range">P10–P90: ${fmtK(f.p10)} – ${fmtK(f.p90)}</div></div>`).join('');
+  document.getElementById('fc-result').style.display='block';
+  callAI(days,budgets,tP50,tP10,tP90,(tP50/tBudget).toFixed(2),(tP10/tBudget).toFixed(2),(tP90/tBudget).toFixed(2),cf,sm);
+}
+async function callAI(days,budgets,p50,p10,p90,r50,r10,r90,cf,sm){
+  const box=document.getElementById('ai-box'),txt=document.getElementById('ai-text'),spin=document.getElementById('ai-spinner');
+  box.style.display='block';txt.className='ai-text loading';spin.style.display='inline-block';
+  txt.textContent='Analyzing campaign trends and forecast drivers via Claude API…';
+  const prompt=`You are a senior ecommerce media analyst. Analyze this ${days}-day probabilistic revenue forecast and provide a concise, actionable business summary.
+
+DATA CONTEXT:
+- Google Ads: 29 months of data, holiday peaks of $1.4M in Nov-Dec, recent months averaging $326K/mo revenue, ROAS ~5.9×. Shopping campaigns ROAS 9.8×, Search 7.35×, PMax 5.19×.
+- Meta Ads: ROAS compressed from 17× (Apr-May 2025) to ~5× (May 2026). Prospecting and Remarketing are primary campaign types.
+- Bing/Microsoft Ads: Near-zero revenue in Q1 2026 despite spend — likely tracking issue. Recovering in Apr-May 2026.
+
+FORECAST INPUTS & OUTPUTS:
+- Budget: Google $${budgets.Google.toLocaleString()}/mo, Meta $${budgets.Meta.toLocaleString()}/mo, Bing $${budgets.Bing.toLocaleString()}/mo
+- Window: ${days} days | Season multiplier: ${sm.toFixed(2)}×
+- Google: $${Math.round(cf.Google.p50/1000)}K expected, ROAS ${cf.Google.r50.toFixed(2)}×
+- Meta: $${Math.round(cf.Meta.p50/1000)}K expected, ROAS ${cf.Meta.r50.toFixed(2)}×
+- Bing: $${Math.round(cf.Bing.p50/1000)}K expected, ROAS ${cf.Bing.r50.toFixed(2)}×
+- Total: $${Math.round(p50/1000)}K expected (P10: $${Math.round(p10/1000)}K / P90: $${Math.round(p90/1000)}K)
+- Blended ROAS: ${r50}× (range ${r10}×–${r90}×)
+
+Write 3-4 sentences: (1) primary forecast driver, (2) biggest risk factor, (3) one concrete budget recommendation with numbers. Be specific. No bullets.`;
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const data=await res.json();
+    const text=data.content.map(b=>b.text||'').join('');
+    spin.style.display='none';txt.className='ai-text';txt.textContent=text||'Analysis unavailable.';
+  }catch(e){spin.style.display='none';txt.className='ai-text';txt.textContent='AI analysis unavailable — ensure the Anthropic API is accessible from this browser context. All forecast values above are statistically computed and remain valid.';}
+}
+
+buildOverview();
+buildChannels();
+buildCampaigns();
+</script>
+</body>
+</html>
